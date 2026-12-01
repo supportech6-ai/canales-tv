@@ -58,6 +58,21 @@
   #lista li:hover { background: rgba(63,169,255,.35); }
   #zonaToque { position: absolute; inset: 0; }
 
+  /* Selector de país */
+  #paises { position: absolute; inset: 0; background: rgba(5,8,15,.96); display: none; flex-direction: column;
+    align-items: center; padding: 50px 60px; }
+  #paises.ver { display: flex; }
+  #paises h2 { font-size: 46px; margin-bottom: 26px; }
+  #gridPaises { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; width: 100%; max-width: 1780px;
+    overflow: hidden; }
+  #gridPaises button { height: 96px; font-size: 28px; color: #fff; background: #1a2230; border: 3px solid #2a3a55;
+    border-radius: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 12px;
+    white-space: nowrap; overflow: hidden; padding: 0 10px; }
+  #gridPaises button .bandera { font-size: 40px; }
+  #gridPaises button.foco, #gridPaises button:hover { background: #1e6fd9; border-color: #3fa9ff; }
+  #gridPaises button.actual { border-color: #4f4; }
+  #paises .pie { margin-top: 22px; font-size: 24px; color: #9ab; }
+
   /* Ajustes */
   #ajustes { position: absolute; inset: 0; background: rgba(0,0,0,.92); display: none;
     flex-direction: column; align-items: center; justify-content: center; gap: 28px; }
@@ -76,7 +91,7 @@
 <div id="zonaToque"></div>
 
 <div id="panel">
-  <div id="titulo">Canales <span>Abiertos</span></div>
+  <div id="titulo">Canales <span>Abiertos</span> <small id="paisTitulo" style="font-size:30px;color:#9ab"></small></div>
   <div id="grupo"></div>
   <ul id="lista"></ul>
   <div id="pagBtns">
@@ -92,6 +107,7 @@
   <button class="btn" id="bAnt" tabindex="0">◀ CH −</button>
   <button class="btn" id="bLista" tabindex="0">☰ Canales</button>
   <button class="btn" id="bSig" tabindex="0">CH + ▶</button>
+  <button class="btn" id="bPais" tabindex="0" style="min-width:130px">🌎</button>
   <button class="btn" id="bBuscar" tabindex="0" style="min-width:130px">🔍</button>
   <button class="btn" id="bInfo" tabindex="0" style="min-width:130px">ℹ</button>
   <button class="btn" id="bAjustes" tabindex="0" style="min-width:130px">⚙</button>
@@ -104,6 +120,12 @@
   <input id="qInput" type="text" placeholder="Buscar canal… (ej. estrellas, cine)" style="width:900px;font-size:34px;padding:16px 20px;border-radius:10px;border:3px solid #3fa9ff;background:#111;color:#fff">
   <button class="btn" id="bLimpiar" style="height:80px;min-width:0">Borrar</button>
   <button class="btn" id="bCerrarBus" style="height:80px;min-width:0">Listo</button>
+</div>
+
+<div id="paises">
+  <h2>🌎 Elige un país</h2>
+  <div id="gridPaises"></div>
+  <div class="pie">Flechas para moverte · OK para elegir · ATRÁS para cerrar</div>
 </div>
 
 <div id="ajustes">
@@ -299,6 +321,63 @@
 
   // Una página https:// no puede cargar videos http:// (el navegador lo bloquea)
   function bloqueadoPorHttps(c) { return location.protocol === "https:" && /^http:\/\//i.test(c.url); }
+
+  // ====== Países ======
+  var IPTV = "https://iptv-org.github.io/iptv/countries/";
+  var PAISES = [
+    ["esp", "🗣️", "Todo en español", null],
+    ["mundo", "🌎", "Todo el mundo", null],
+    ["mx","🇲🇽","México"],["us","🇺🇸","Estados Unidos"],["es","🇪🇸","España"],["ar","🇦🇷","Argentina"],
+    ["co","🇨🇴","Colombia"],["cl","🇨🇱","Chile"],["pe","🇵🇪","Perú"],["ve","🇻🇪","Venezuela"],
+    ["ec","🇪🇨","Ecuador"],["uy","🇺🇾","Uruguay"],["py","🇵🇾","Paraguay"],["bo","🇧🇴","Bolivia"],
+    ["cr","🇨🇷","Costa Rica"],["gt","🇬🇹","Guatemala"],["hn","🇭🇳","Honduras"],["sv","🇸🇻","El Salvador"],
+    ["ni","🇳🇮","Nicaragua"],["pa","🇵🇦","Panamá"],["do","🇩🇴","Rep. Dominicana"],["pr","🇵🇷","Puerto Rico"],
+    ["cu","🇨🇺","Cuba"],["br","🇧🇷","Brasil"],["ca","🇨🇦","Canadá"],["uk","🇬🇧","Reino Unido"],
+    ["fr","🇫🇷","Francia"],["it","🇮🇹","Italia"],["de","🇩🇪","Alemania"],["pt","🇵🇹","Portugal"],
+    ["nl","🇳🇱","Países Bajos"],["jp","🇯🇵","Japón"],["kr","🇰🇷","Corea del Sur"],["cn","🇨🇳","China"],
+    ["in","🇮🇳","India"],["tr","🇹🇷","Turquía"]
+  ];
+  var paisActual = leer("pais", "esp"), focoPais = 0;
+  var gridPaises = document.getElementById("gridPaises"), capaPaises = document.getElementById("paises");
+  var COLUMNAS = 6;
+
+  function urlsDePais(cod) {
+    if (cod === "esp") return LISTA_DEFECTO;
+    if (cod === "mundo") return LISTA_MUNDIAL;
+    return IPTV + cod + ".m3u";
+  }
+  function nombrePais(cod) {
+    for (var i = 0; i < PAISES.length; i++) if (PAISES[i][0] === cod) return PAISES[i][1] + " " + PAISES[i][2];
+    return "";
+  }
+  function pintarPaises() {
+    var h = "";
+    PAISES.forEach(function (p, i) {
+      h += '<button data-i="' + i + '" class="' + (i === focoPais ? "foco " : "") + (p[0] === paisActual ? "actual" : "") +
+        '"><span class="bandera">' + p[1] + '</span>' + p[2] + '</button>';
+    });
+    gridPaises.innerHTML = h;
+  }
+  function abrirPaises() {
+    focoPais = 0;
+    for (var i = 0; i < PAISES.length; i++) if (PAISES[i][0] === paisActual) focoPais = i;
+    pintarPaises(); capaPaises.classList.add("ver"); ocultarPanel();
+  }
+  function cerrarPaises() { capaPaises.classList.remove("ver"); }
+  function elegirPais(i) {
+    var p = PAISES[i]; if (!p) return;
+    paisActual = p[0]; guardar("pais", paisActual);
+    var urls = urlsDePais(paisActual);
+    guardar("listaURL", urls); guardar("ultimoCanal", "0");
+    document.getElementById("paisTitulo").textContent = nombrePais(paisActual);
+    cerrarPaises(); grupoIdx = 0; busqueda = "";
+    cargarLista(urls);
+  }
+  gridPaises.addEventListener("click", function (e) {
+    var b = e.target; while (b && b.tagName !== "BUTTON") b = b.parentNode;
+    if (b) elegirPais(parseInt(b.getAttribute("data-i"), 10));
+  });
+  document.getElementById("paisTitulo").textContent = nombrePais(paisActual);
 
   var revisarActivo = leer("revisar", "no") === "si";
   function pintarBtnRevisar() {
@@ -611,8 +690,8 @@
   function accionAjustes() {
     if (focoAjustes === 0) { urlInput.focus(); return; }
     if (focoAjustes === 1) { guardar("listaURL", urlInput.value.trim()); cerrarAjustes(); cargarLista(urlInput.value.trim()); }
-    if (focoAjustes === 2) { guardar("listaURL", LISTA_DEFECTO); cerrarAjustes(); cargarLista(LISTA_DEFECTO); }
-    if (focoAjustes === 3) { guardar("listaURL", LISTA_MUNDIAL); cerrarAjustes(); cargarLista(LISTA_MUNDIAL); }
+    if (focoAjustes === 2) { paisActual = "esp"; guardar("pais", "esp"); document.getElementById("paisTitulo").textContent = nombrePais("esp"); guardar("listaURL", LISTA_DEFECTO); cerrarAjustes(); cargarLista(LISTA_DEFECTO); }
+    if (focoAjustes === 3) { paisActual = "mundo"; guardar("pais", "mundo"); document.getElementById("paisTitulo").textContent = nombrePais("mundo"); guardar("listaURL", LISTA_MUNDIAL); cerrarAjustes(); cargarLista(LISTA_MUNDIAL); }
     if (focoAjustes === 4) { guardar("caidos", "{}"); cerrarAjustes(); cargarLista(leer("listaURL", LISTA_DEFECTO)); }
     if (focoAjustes === 5) {
       revisarActivo = !revisarActivo; guardar("revisar", revisarActivo ? "si" : "no"); pintarBtnRevisar();
@@ -631,6 +710,17 @@
 
   document.addEventListener("keydown", function (e) {
     var k = e.keyCode;
+
+    if (capaPaises.classList.contains("ver")) {
+      if (k === K.RIGHT) focoPais = Math.min(PAISES.length - 1, focoPais + 1);
+      else if (k === K.LEFT) focoPais = Math.max(0, focoPais - 1);
+      else if (k === K.DOWN) focoPais = Math.min(PAISES.length - 1, focoPais + COLUMNAS);
+      else if (k === K.UP) focoPais = Math.max(0, focoPais - COLUMNAS);
+      else if (k === K.OK) { elegirPais(focoPais); e.preventDefault(); return; }
+      else if (es(k, K.BACK)) cerrarPaises();
+      else return;
+      pintarPaises(); e.preventDefault(); return;
+    }
 
     if (ajustes.classList.contains("ver")) {
       if (focoAjustes === 0 && k !== K.UP && k !== K.DOWN && k !== K.OK && !es(k, [27, 461, 10009])) return; // escribir
@@ -653,6 +743,7 @@
     else if (es(k, K.CH_DOWN)) cambiarCanal(-1);
     else if (es(k, K.RED) || k === K.ZERO) abrirAjustes();
     else if (k === 406 || k === 73) alternarInfo();
+    else if (k === 404 || k === 80) abrirPaises();
     else if (es(k, K.BACK)) { if (panelVisible) ocultarPanel(); else return; } // deja salir de la app
     else return;
     e.preventDefault();
@@ -674,6 +765,7 @@
   enClic("bLista", function () { if (panel.classList.contains("oculto")) mostrarPanel(); else ocultarPanel(); });
   enClic("bAjustes", abrirAjustes);
   enClic("bInfo", alternarInfo);
+  enClic("bPais", abrirPaises);
   var buscador = document.getElementById("buscador"), qInput = document.getElementById("qInput");
   enClic("bBuscar", function () { buscador.style.display = "flex"; qInput.value = busqueda; qInput.focus(); mostrarPanel(); });
   enClic("bLimpiar", function () { qInput.value = ""; busqueda = ""; aplicarFiltro(); mostrarPanel(); qInput.focus(); });

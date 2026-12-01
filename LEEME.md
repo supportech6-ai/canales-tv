@@ -32,7 +32,10 @@ propias. Si no te deja, usa el plan B.
 **Plan B:** abre la URL en el Navegador de la TV y guárdala en favoritos.
 
 Instalada como app, el control remoto funciona directo:
-▲▼ canales · OK ver · ◀▶ categoría · CH+/CH− · números · rojo/0 ajustes · azul info.
+▲▼ canales · OK ver · ◀▶ categoría · CH+/CH− · números · rojo/0 ajustes · azul info · verde país.
+
+## Elegir país
+Botón 🌎 en la barra (o tecla verde). Elige México, otro país, "Todo en español" o "Todo el mundo".
 
 ## 3. Instalarla en PC o celular (opcional)
 Abre la URL en Chrome/Edge → icono "Instalar" en la barra de direcciones

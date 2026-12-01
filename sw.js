@@ -1,6 +1,6 @@
 // Service worker: guarda la app en la TV para que abra al instante.
 // Los videos y las listas de canales NO se guardan (siempre se piden en vivo).
-var VERSION = "canales-tv-v1";
+var VERSION = "canales-tv-v2";
 var ARCHIVOS = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png",
                 "https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js"];
 
