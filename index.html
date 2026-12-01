@@ -4,6 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=1920, initial-scale=1">
 <title>Canales Abiertos TV</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="theme-color" content="#0e1422">
+<meta name="mobile-web-app-capable" content="yes">
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js"></script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -109,7 +114,8 @@
     <button id="btnGuardar">Guardar y cargar</button>
     <button id="btnDefecto">Listas en español</button>
     <button id="btnMundial">Todo el mundo</button>
-    <button id="btnReiniciar">Volver a revisar todos</button>
+    <button id="btnReiniciar">Restaurar canales quitados</button>
+    <button id="btnRevisar">Revisar canales: NO</button>
     <button id="btnCerrar">Cerrar</button>
   </div>
 </div>
@@ -185,7 +191,7 @@
   var ajustes = document.getElementById("ajustes");
   var urlInput = document.getElementById("urlInput");
   var focoAjustes = 0;
-  var elemsAjustes = [urlInput, document.getElementById("btnGuardar"), document.getElementById("btnDefecto"), document.getElementById("btnMundial"), document.getElementById("btnReiniciar"), document.getElementById("btnCerrar")];
+  var elemsAjustes = [urlInput, document.getElementById("btnGuardar"), document.getElementById("btnDefecto"), document.getElementById("btnMundial"), document.getElementById("btnReiniciar"), document.getElementById("btnRevisar"), document.getElementById("btnCerrar")];
 
   function leer(k, d) { try { var v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }
   function guardar(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
@@ -233,7 +239,7 @@
     });
     function listo() {
       if (--pendientes > 0) return;
-      var vistos = {}, caidos = leerCaidos(), todos = [];
+      var vistos = {}, caidos = revisarActivo ? leerCaidos() : {}, todos = [];
       resultados.forEach(function (r) {
         (r || []).forEach(function (c) {
           if (vistos[c.url]) { if (c.mx) vistos[c.url].mx = true; return; }
@@ -249,7 +255,7 @@
       if (filtrados.length) { sel = Math.min(ultimo, filtrados.length - 1); reproducir(sel); }
       mostrarPanel();
       // Revisa en segundo plano, sin interrumpir lo que estás viendo
-      setTimeout(verificarEnFondo, 5000);
+      if (revisarActivo) setTimeout(verificarEnFondo, 5000);
     }
   }
 
@@ -265,10 +271,18 @@
   }
   function guardarCaidos(mapa) { guardar("caidos", JSON.stringify({ t: Date.now(), u: mapa })); }
 
+  // Solo se quita si falla dos veces seguidas (con 3 s de diferencia)
+  function probarDosVeces(c, listo) {
+    probarCanal(c, function (ok) {
+      if (ok) { listo(true); return; }
+      setTimeout(function () { probarCanal(c, listo); }, 3000);
+    });
+  }
+
   function probarCanal(c, listo) {
     var terminado = false, xhr = new XMLHttpRequest();
     function fin(ok) { if (terminado) return; terminado = true; clearTimeout(t); try { xhr.abort(); } catch (e) {} listo(ok); }
-    var t = setTimeout(function () { fin(false); }, 10000);
+    var t = setTimeout(function () { fin(false); }, 15000);
     var esLista = /\.m3u8(\?|$)/i.test(c.url);
     try {
       xhr.open("GET", c.url, true);
@@ -286,9 +300,15 @@
   // Una página https:// no puede cargar videos http:// (el navegador lo bloquea)
   function bloqueadoPorHttps(c) { return location.protocol === "https:" && /^http:\/\//i.test(c.url); }
 
+  var revisarActivo = leer("revisar", "no") === "si";
+  function pintarBtnRevisar() {
+    var b = document.getElementById("btnRevisar");
+    if (b) b.textContent = "Revisar canales: " + (revisarActivo ? "SÍ" : "NO");
+  }
+
   var verificando = false;
   function verificarEnFondo() {
-    if (verificando) return;
+    if (verificando || !revisarActivo) return;
     verificando = true;
     var cola = canales.slice(), caidos = leerCaidos(), quitados = 0, activos = 0;
     function siguiente() {
@@ -304,7 +324,7 @@
       if (c === canalActual) { siguiente(); return; }   // el que estás viendo no se toca
       if (bloqueadoPorHttps(c)) { siguiente(); return; } // no se puede probar desde https: se conserva
       activos++;
-      probarCanal(c, function (ok) {
+      probarDosVeces(c, function (ok) {
         activos--;
         if (!ok) {
           caidos[c.url] = 1; quitados++;
@@ -580,6 +600,7 @@
   // ====== Ajustes ======
   function abrirAjustes() {
     urlInput.value = leer("listaURL", LISTA_DEFECTO);
+    pintarBtnRevisar();
     ajustes.classList.add("ver"); focoAjustes = 1; pintarFoco();
   }
   function cerrarAjustes() { ajustes.classList.remove("ver"); urlInput.blur(); }
@@ -593,7 +614,12 @@
     if (focoAjustes === 2) { guardar("listaURL", LISTA_DEFECTO); cerrarAjustes(); cargarLista(LISTA_DEFECTO); }
     if (focoAjustes === 3) { guardar("listaURL", LISTA_MUNDIAL); cerrarAjustes(); cargarLista(LISTA_MUNDIAL); }
     if (focoAjustes === 4) { guardar("caidos", "{}"); cerrarAjustes(); cargarLista(leer("listaURL", LISTA_DEFECTO)); }
-    if (focoAjustes === 5) cerrarAjustes();
+    if (focoAjustes === 5) {
+      revisarActivo = !revisarActivo; guardar("revisar", revisarActivo ? "si" : "no"); pintarBtnRevisar();
+      if (revisarActivo) { cerrarAjustes(); verificarEnFondo(); }
+      else { guardar("caidos", "{}"); cerrarAjustes(); cargarLista(leer("listaURL", LISTA_DEFECTO)); }
+    }
+    if (focoAjustes === 6) cerrarAjustes();
   }
   elemsAjustes.forEach(function (e, i) { e.addEventListener("click", function () { focoAjustes = i; accionAjustes(); }); });
 
@@ -689,6 +715,11 @@
   if (leer("versionListas", "") !== "3") { guardar("listaURL", LISTA_DEFECTO); guardar("versionListas", "3"); }
   cargarLista(leer("listaURL", LISTA_DEFECTO));
   mostrarBarra();
+
+  // App instalable: registra el service worker (requiere https:// o localhost)
+  if ("serviceWorker" in navigator) {
+    try { navigator.serviceWorker.register("sw.js").catch(function () {}); } catch (e) {}
+  }
 })();
 </script>
 </body>
